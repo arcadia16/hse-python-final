@@ -1,7 +1,6 @@
 .env
 .*/
 __pycache__
-data/exploitdb
 results
 *.pcap
 *.log

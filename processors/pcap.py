@@ -49,9 +49,11 @@ class ScapyPCAPWrapper(Source):
         filepath: str | None = None,
         *,
         store_packets: bool = False,
+        ssh_ports: list[int] = [22],
         verbose: bool = True,
     ):
         self.name = "pcap"
+        self.ssh_ports = ssh_ports
         self.verbose = verbose
         self.blacklist: list[str] = []
         self.pcap_filepath = filepath
@@ -210,7 +212,7 @@ class ScapyPCAPWrapper(Source):
         self.process_handshake(tcp, ip)
 
         # TODO: Move from bound 22 port
-        if tcp.sport == 22 or tcp.dport == 22:
+        if tcp.sport in self.ssh_ports or tcp.dport in self.ssh_ports:
             if pkt.haslayer(Raw):
                 payload = pkt[Raw].load
                 if self.is_ssh_payload(payload):

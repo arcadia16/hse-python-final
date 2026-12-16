@@ -46,7 +46,7 @@ class AuthLogWrapper(Source):
                 )
             )
 
-    def process(self) -> bool:
+    def process(self):
         with open(self.filepath, encoding="UTF-8") as reader:
             for line in reader:
                 container: list[str] = line.split()

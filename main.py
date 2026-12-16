@@ -1,4 +1,4 @@
-import json, os, config, plotting
+import json, os, config
 import pandas as pd
 
 from ipaddress import ip_address
@@ -7,7 +7,7 @@ from dotenv import load_dotenv
 import enrichment.abuseipdb as AbuseIPDB
 import enrichment.vulners as Vulners
 
-
+from utils import checker, plotting
 from processors.auth import AuthLogWrapper
 from processors.models import Event
 from processors.pcap import ScapyPCAPWrapper
@@ -96,14 +96,18 @@ def build_report(df, top5, verdicts, abuse, blocked, vulns) -> None:
 
 
 def main():
-    pcap = ScapyPCAPWrapper(config.PCAP_FNAME, store_packets=True, verbose=False)
-    pcap.process()
-    auth = AuthLogWrapper("data/auth.log")
+    if not checker.preflight(
+        filepaths=[config.PCAP_FILEPATH, config.AUTH_LOG_FILEPATH],
+        apikeys=[os.getenv(config.ABUSEIP_API_KEYNAME), os.getenv(config.VULNERS_API_KEYNAME)]): 
+        return
+    pcap = ScapyPCAPWrapper(config.PCAP_FILEPATH, store_packets=True, verbose=False, ssh_ports=config.SSH_PORT)
+    res: bool = pcap.process()
+    auth = AuthLogWrapper(config.AUTH_LOG_FILEPATH)
     auth.process()
     sources = [pcap, auth]
     events: list[Event] = [e for src in sources for e in src.collect()]
 
-    services = sorted(
+    services: list[tuple[str, str]] = sorted(
         {
             (e.product, e.version)
             for e in events
@@ -112,8 +116,11 @@ def main():
     )
     print(f"[+] Services detected: {services or 'none'}")
     vulns: dict = Vulners.enrich(services, os.getenv("VULNERS_KEY")) if services else {}
+
     if vulns:
-        print("[+] Vulners API: OK")
+        print("[+] Vulners: OK")
+    else:
+        raise SystemExit("[-] Vulners: Request failed, check.")
 
     df = pd.DataFrame([e.__dict__ for e in events])
     if df.empty:
@@ -131,6 +138,11 @@ def main():
         ip: (abuse.get(ip) or {}).get("verdict", "UNKNOWN") for ip in top5.index
     }
 
+    if verdicts:
+        print("[+] AbuseIPDB: OK")
+    else:
+        raise SystemExit("[-] AbuseIPDB: No verdicts collected, check requests.")
+
     blocked: list[str] = respond(verdicts, abuse)
     plotting.plot_top_ips(top5, verdicts, abuse)
     plotting.plot_usernames(usernames)
@@ -138,7 +150,6 @@ def main():
     print(
         "Report saved: report.json, report.csv, top_ips.png, top_usernames.png, vuln_dist.png"
     )
-
     build_report(df, top5, verdicts, abuse, blocked, vulns)
 
 
