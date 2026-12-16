@@ -1,4 +1,4 @@
-SSH_PORT: list[int] = [22]
+SSH_PORTS: list[int] = [22]
 PCAP_FILEPATH = "data/capture.pcap"
 AUTH_LOG_FILEPATH = "data/auth.log"
 

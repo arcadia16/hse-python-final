@@ -32,16 +32,17 @@ class ScapyPCAPWrapper(Source):
         filepath: str | None = None,
         *,
         store_packets: bool = False,
-        ssh_ports: list[int] = [22],
+        store_banners: bool = True,
+        ssh_ports: list[int] | None = None,
         verbose: bool = True,
     ):
         self.name = "pcap"
-        self.ssh_ports = ssh_ports
-        self.verbose = verbose
+        self.ssh_ports: list[int] = list(ssh_ports) if ssh_ports else [22]
+        self.verbose: bool = verbose
         self.blacklist: list[str] = []
-        self.pcap_filepath = filepath
-        self.store_packets = store_packets
-        self.store_banners = True
+        self.pcap_filepath: str | None = filepath
+        self.store_packets: bool = store_packets
+        self.store_banners: bool = store_banners
         self.packets: list[l2.Ether] = []
         self.events: list[Event] = []
         self.session: Session | None = None
@@ -53,7 +54,7 @@ class ScapyPCAPWrapper(Source):
             service: tuple[str, str] | None = banner_to_service(banner)
             if not service:
                 continue
-            if service:
+            else:
                 self.events.append(
                     Event(
                         source="pcap",
@@ -95,7 +96,7 @@ class ScapyPCAPWrapper(Source):
     def track(self, ipv4: inet.IP, threshold: int):
         bprint(f"TRC:: Tracking {ipv4}", self.verbose)
         string_rep = str(ipv4.src)
-        if self.tracker.get(string_rep) == None:
+        if self.tracker.get(string_rep) is None:
             bprint(f"TRC:: {string_rep} - first entry", self.verbose)
             self.tracker[string_rep] = 0
         else:
@@ -107,7 +108,8 @@ class ScapyPCAPWrapper(Source):
                 )
             else:
                 bprint(f"TRC:: Marking {string_rep}...", self.verbose)
-                self.blacklist.append(string_rep)
+                if string_rep not in self.blacklist:
+                    self.blacklist.append(string_rep)
 
     def process_handshake(self, tcp: inet.TCP, ip: inet.IP):
         if tcp.flags & 0x02 and not (tcp.flags & 0x10):
@@ -182,7 +184,7 @@ class ScapyPCAPWrapper(Source):
         if not self.store_packets:
             return banners
         for pkt in self.packets:
-            if inet.TCP in pkt and pkt[inet.TCP].sport == 22 and Raw in pkt:
+            if inet.TCP in pkt and pkt[inet.TCP].sport in self.ssh_ports and Raw in pkt:
                 m: re.Match[bytes] | None = BANNER_RE.search(
                     bytes(pkt[inet.TCP].payload)
                 )

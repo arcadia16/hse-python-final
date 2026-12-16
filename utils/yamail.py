@@ -14,11 +14,15 @@ def send_notification(subject: str, text: str, to: str):
         return
     if SMTP_USER is None:
         print("Notification: Yandex User is not set!")
+        return
     msg = MIMEText(text, "plain", "utf-8")
     msg["Subject"] = subject
     msg["From"] = SMTP_USER
     msg["To"] = to
 
     with smtplib.SMTP_SSL("smtp.yandex.ru", 465) as server:
-        server.login(SMTP_USER, SMTP_PASS)
-        server.send_message(msg)
+        try:
+            server.login(SMTP_USER, SMTP_PASS)
+            server.send_message(msg)
+        except ValueError as e:
+            print("Mail: Error has occured: ", e)

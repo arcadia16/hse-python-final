@@ -49,8 +49,9 @@ def main():
     pcap = ScapyPCAPWrapper(
         config.PCAP_FILEPATH,
         store_packets=True,
+        store_banners=True,
         verbose=False,
-        ssh_ports=config.SSH_PORT,
+        ssh_ports=config.SSH_PORTS,
     )
     pcap.process()
     auth = AuthLogWrapper(config.AUTH_LOG_FILEPATH)
