@@ -20,7 +20,6 @@ def respond(verdicts: dict, abuse: dict) -> list[str]:
             )
         elif verdict == "REVIEW":
             print(f"Results: REVIEW: {ip} — suspicious, flagged for monitoring")
-    # notify_mail(blocked)
     return blocked
 
 

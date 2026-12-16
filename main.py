@@ -9,7 +9,7 @@ import enrichment.vulners as Vulners
 from data_processors.auth import AuthLogWrapper
 from data_processors.models import Event
 from data_processors.pcap import ScapyPCAPWrapper
-from utils import checker, plotter, processor, reporter
+from utils import checker, plotter, processor, reporter, yamail
 
 load_dotenv()
 
@@ -87,6 +87,10 @@ def main():
 
     # Reporting & graphs
     blocked: list[str] = reporter.respond(verdicts, abuse)
+    
+    # Notification
+    yamail.send_notification("HSE-Final", str(blocked), config.EMAIL_SEND_TO)
+
     plotter.plot_top_ips(top5, verdicts, abuse)
     print(
         "Report saved: report.json, report.csv, top_ips.png, top_usernames.png, vuln_dist.png"
