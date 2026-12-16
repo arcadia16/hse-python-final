@@ -3,11 +3,12 @@ import socket
 from .models import Event, EventSeverity, Source
 
 
-def valid_ip(address):
+def valid_ip(address) -> bool:
     try:
         socket.inet_aton(address)
         return True
-    except:
+    except BaseException as e:
+        print("Not an IP: ", e)
         return False
 
 

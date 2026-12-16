@@ -88,7 +88,7 @@ def main():
 
     # Reporting & graphs
     blocked: list[str] = reporter.respond(verdicts, abuse)
-    
+
     # Notification
     yamail.send_notification("HSE-Final", str(blocked), config.EMAIL_SEND_TO)
 

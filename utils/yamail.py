@@ -1,12 +1,14 @@
+import os
 import smtplib
 from email.mime.text import MIMEText
-import os
+
 from dotenv import load_dotenv
 
 load_dotenv()
 
 SMTP_USER: str | None = os.getenv("YA_CLIENT_NAME")
 SMTP_PASS: str | None = os.getenv("YA_CLIENT_SECRET")
+
 
 def send_notification(subject: str, text: str, to: str):
     if SMTP_PASS is None:

@@ -49,11 +49,11 @@
       plotter.py                — графики PNG
       yamail.py                 — email-уведомления (Yandex SMTP)
 
-## Запуск
+## Перед запуском
 
-1. `pip install -r requirements.txt` (нужны: scapy, pandas, requests,
-   matplotlib, vulners, python-dotenv).
-2. Положить в `data/`: `capture.pcap` и `auth.log`.
-3. Создать `.env`:
+1. `pip install -r requirements.txt`
+2. Положить в `data/`: `capture.pcap` и `auth.log`. (`tcpdump -w capture.pcap -n not host <your-ipv4> and port 22`, `/var/log/auth.log`)
+3. Переименовать `env` в `.env`
+4. Внести свои ключи в `.env`
 
 ## Данные по этапу 4 будут выгружены на диск со ссылкой в ответе на задание
