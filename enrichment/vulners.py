@@ -1,12 +1,6 @@
 from vulners import Vulners
 
 
-def trim_cves(cves: list[dict] | None, limit: int = 10) -> list[dict]:
-    return sorted(
-        cves or [], key=lambda c: (-c["score"], not c.get("has_exploit", False))
-    )[:limit]
-
-
 def _get(vuln: dict, *keys, default=None):
     cur: dict = vuln
     for k in keys:

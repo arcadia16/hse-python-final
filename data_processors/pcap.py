@@ -1,20 +1,15 @@
 import re
-
 from collections import defaultdict
-from enum import Enum, IntEnum
+from enum import Enum
+
 from scapy.all import Raw, sniff
-from scapy.layers import dns, inet, l2
+from scapy.layers import inet, l2
+
 from .models import Event, EventSeverity, Source, bprint
+from .pcap_utils.payload_checker import is_ssh_payload
+from .pcap_utils.session import HandshakeState, Session
 
 BANNER_RE: re.Pattern[bytes] = re.compile(rb"SSH-\d\.\d+-([^\s\r\n]+)")
-
-
-class HandshakeState(Enum):
-    NONE = 0
-    SYN = 1
-    SYN_ACK = 2
-    ESTABLISHED = 3
-    BROKEN = 4
 
 
 class PcktIsType(Enum):
@@ -23,24 +18,12 @@ class PcktIsType(Enum):
     MAYBE = 2
 
 
-class TokenWeight(IntEnum):
-    CERTAIN = 5.0
-    PROBABLY = 2.5
-    MAYBE = 1.5
-    INDIRECT = 0.8
-
-
-class Session:
-    def __init__(self):
-        self.from_ip: str | None = None
-        self.to_ip: str | None = None
-        self.in_proc: bool = True
-        self.next_seq = [None, None]
-        self.isn = [None, None]
-        self.state: HandshakeState = HandshakeState.NONE
-
-    def flow_key(self):
-        return (self.from_ip, self.to_ip)
+def banner_to_service(banner: str) -> tuple[str, str] | None:
+    name, _, version = banner.partition("_")
+    # 'OpenSSH_9.3p1' -> 'OpenSSH', '9.3p1'
+    if not name or not version:
+        return None
+    return name.replace("-", " "), version
 
 
 class ScapyPCAPWrapper(Source):
@@ -67,7 +50,7 @@ class ScapyPCAPWrapper(Source):
 
     def collect(self) -> list[Event]:
         for banner in self._extract_banners():
-            service: tuple[str, str] | None = self.banner_to_service(banner)
+            service: tuple[str, str] | None = banner_to_service(banner)
             if not service:
                 continue
             if service:
@@ -105,7 +88,7 @@ class ScapyPCAPWrapper(Source):
     def _on_packet(self, pkt: l2.Ether):
         if self.store_packets:
             self.packets.append(pkt)
-        result = self.is_ssh_packet(pkt)
+        result: PcktIsType = self.is_ssh_packet(pkt)
         if result is PcktIsType.YES:
             self.track(pkt[inet.IP], threshold=4)
 
@@ -176,32 +159,6 @@ class ScapyPCAPWrapper(Source):
                 bprint("A: HANDSHAKE FINISHED", self.verbose)
             return
 
-    @staticmethod
-    def is_dns_packet(pkt: l2.Ether) -> bool:
-        return pkt.haslayer(dns.DNS)
-
-    @staticmethod
-    def is_ssh_payload(payload: bytes, threshold: float = 5.0) -> bool:
-        ttw: dict[bytes, float] = {
-            b"SSH-2.0": TokenWeight.CERTAIN,
-            b"ssh": TokenWeight.PROBABLY,
-            b"ssh-rsa": TokenWeight.PROBABLY,
-            b"rsa-sha2-256": TokenWeight.PROBABLY,
-            b"openssh": TokenWeight.MAYBE,
-            b"\x14": TokenWeight.INDIRECT,
-            b"\x1e": TokenWeight.INDIRECT,
-            b"\x1e\x00\x00\x00\x20": TokenWeight.MAYBE,
-        }
-        score = 0.0
-        if len(payload) < 100 and b"\x00\x00\x00\x0c\x0a\x15" in payload:
-            score += TokenWeight.CERTAIN
-        if len(payload) == 48 and b"\x06\x1e\x00\x00\x00" in payload:
-            score += TokenWeight.CERTAIN
-        for token, weight in ttw.items():
-            if token in payload:
-                score += weight
-        return score >= threshold
-
     def is_ssh_packet(self, pkt: l2.Ether) -> PcktIsType:
         if not pkt.haslayer(inet.TCP):
             return PcktIsType.NO
@@ -211,21 +168,14 @@ class ScapyPCAPWrapper(Source):
 
         self.process_handshake(tcp, ip)
 
-        # TODO: Move from bound 22 port
         if tcp.sport in self.ssh_ports or tcp.dport in self.ssh_ports:
             if pkt.haslayer(Raw):
                 payload = pkt[Raw].load
-                if self.is_ssh_payload(payload):
+                if is_ssh_payload(payload):
                     return PcktIsType.YES
             else:
                 return PcktIsType.MAYBE
         return PcktIsType.NO
-
-    def get_packets(self) -> list[l2.Ether]:
-        return self.packets
-
-    def get_packet(self, pck_id: int) -> l2.Ether:
-        return self.packets[pck_id]
 
     def _extract_banners(self) -> set[str]:
         banners: set[str] = set()
@@ -239,11 +189,3 @@ class ScapyPCAPWrapper(Source):
                 if m:
                     banners.add(m.group(1).decode(errors="ignore"))
         return banners
-
-    @staticmethod
-    def banner_to_service(banner: str) -> tuple[str, str] | None:
-        name, _, version = banner.partition("_")
-        # 'OpenSSH_9.3p1' -> 'OpenSSH', '9.3p1'
-        if not name or not version:
-            return None
-        return name.replace("-", " "), version
