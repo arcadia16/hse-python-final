@@ -19,3 +19,9 @@ def test_check_apikeys_ok():
 def test_check_apikeys_notok():
     data_ok = ["", "key2"]
     assert checker.check_apikeys(data_ok) == False
+
+
+def test_preflight():
+    files_ok = ["data/auth.log", "data/capture.pcap"]
+    keys_ok = ["key1", "key2"]
+    assert checker.preflight(files_ok, keys_ok)

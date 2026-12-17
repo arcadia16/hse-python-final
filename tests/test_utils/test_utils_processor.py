@@ -1,13 +1,11 @@
 from utils.processor import analyze_events_dataframe
 from utils import processor
-from pytest import raises
+import pytest
 
 
-def test_public_ips():
-    ok: list[str] = ["80.1.2.3"]
-    assert processor.public_ips(ok) == ok
-
-
-def test_public_ips_notok():
-    notok: list[str] = ["192.168.1.1"]
-    assert processor.public_ips(notok) == []
+@pytest.mark.parametrize(
+    "ips, expected",
+    [(["80.1.2.3"], ["80.1.2.3"]), (["192.168.1.1"], []), (["hkajwhd"], [])],
+)
+def test_public_ips(ips: list[str], expected: list[str]):
+    assert processor.public_ips(ips) == expected

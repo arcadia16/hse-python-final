@@ -3,3 +3,7 @@ omit =
     tests/*
     */__init__.py
     config.py
+    yamail.py
+    payload_checker.py
+    plotter.py
+    main.py
