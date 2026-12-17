@@ -1,6 +1,6 @@
-from utils.processor import analyze_events_dataframe
-from utils import processor
 import pytest
+
+from utils import processor
 
 
 @pytest.mark.parametrize(

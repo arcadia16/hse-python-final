@@ -1,6 +1,6 @@
 import pytest
-from data_processors import auth
-from data_processors import models
+
+from data_processors import auth, models
 
 
 def test_class():
@@ -28,7 +28,7 @@ def test_auth_missing_file():
 
 
 def test_invalid_user():
-    box = "timestamp localhost sshd Invalid user test from 192.179.1.1".split()
+    box = ["timestamp", "localhost", "sshd", "Invalid", "user", "test", "from", "192.179.1.1"]
     object = auth.AuthLogWrapper(filepath="nonexistent.log")
     object.invalid_user(box)
     assert len(object.events) > 0
@@ -61,7 +61,7 @@ def test_report(capsys):
 
 
 def test_invalid_user_ignores_other_lines():
-    box = "Dec17 localhost sshd Failed password for root from 1.2.3.4".split()
+    box = ["Dec17", "localhost", "sshd", "Failed", "password", "for", "root", "from", "1.2.3.4"]
     obj = auth.AuthLogWrapper(filepath="")
     obj.invalid_user(box)
     assert obj.events == []
