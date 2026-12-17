@@ -4,6 +4,7 @@ from .models import Event, EventSeverity, Source
 
 
 def valid_ip(address) -> bool:
+    print("Valid IP check: ", address)
     try:
         socket.inet_aton(address)
         return True
